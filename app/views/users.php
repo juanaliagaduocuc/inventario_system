@@ -20,6 +20,28 @@
     <?= csrfField() ?><input type="hidden" name="action" value="logout">
     <button type="submit">Cerrar sesión</button>
 </form>
+<form id="inactivityLogoutForm" method="post" hidden>
+    <?= csrfField() ?><input type="hidden" name="action" value="logout">
+</form>
+<script>
+(() => {
+    const inactivityLimit = 10 * 60 * 1000;
+    let inactivityTimer;
+
+    const resetTimer = () => {
+        window.clearTimeout(inactivityTimer);
+        inactivityTimer = window.setTimeout(() => {
+            document.getElementById('inactivityLogoutForm').requestSubmit();
+        }, inactivityLimit);
+    };
+
+    ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'].forEach((eventName) => {
+        window.addEventListener(eventName, resetTimer, { passive: true });
+    });
+
+    resetTimer();
+})();
+</script>
 <?php if ($message): ?>
     <p class="message <?= h($message['kind']) ?>"><?= h($message['message']) ?></p>
 <?php endif; ?>

@@ -18,6 +18,8 @@ require_once __DIR__ . '/includes/stock.php';
 require_once __DIR__ . '/includes/history.php';
 require_once __DIR__ . '/includes/requests.php';
 ensureCsrfToken();
+enforceSessionTimeout();
+touchSessionActivity();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
@@ -56,12 +58,16 @@ $products = findProducts($db, $search);
 $categories = findCategories($db);
 $showAllHistory = ($_GET['history'] ?? '') === 'all';
 $historyProductId = filter_input(INPUT_GET, 'history', FILTER_VALIDATE_INT);
+$dateFrom = trim((string) ($_GET['date_from'] ?? ''));
+$dateTo = trim((string) ($_GET['date_to'] ?? ''));
 $history = findHistory(
     $db,
     $showAllHistory,
     $historyProductId !== false && $historyProductId !== null && $historyProductId > 0
         ? $historyProductId
-        : null
+        : null,
+    $dateFrom !== '' ? $dateFrom : null,
+    $dateTo !== '' ? $dateTo : null
 );
 $message = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);

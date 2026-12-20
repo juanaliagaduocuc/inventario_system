@@ -1,22 +1,33 @@
 <?php
 declare(strict_types=1);
 
-function findHistory(PDO $db, bool $showAll, ?int $productId): array
+function findHistory(PDO $db, bool $showAll, ?int $productId, ?string $dateFrom = null, ?string $dateTo = null): array
 {
-    if ($showAll) {
-        return $db->query(
-            'SELECT product_code, product_name, movement, quantity, balance, note, created_at
-             FROM inventory_history ORDER BY id DESC'
-        )->fetchAll(PDO::FETCH_ASSOC);
+    $conditions = [];
+    $parameters = [];
+    if (!$showAll && $productId !== null) {
+        $conditions[] = 'product_id = ?';
+        $parameters[] = $productId;
     }
-    if ($productId === null) {
+    if ($showAll && $dateFrom !== null) {
+        $conditions[] = 'date(created_at) >= ?';
+        $parameters[] = $dateFrom;
+    }
+    if ($showAll && $dateTo !== null) {
+        $conditions[] = 'date(created_at) <= ?';
+        $parameters[] = $dateTo;
+    }
+    if (!$showAll && $productId === null) {
         return [];
     }
 
-    $statement = $db->prepare(
-        'SELECT product_code, product_name, movement, quantity, balance, note, created_at
-         FROM inventory_history WHERE product_id = ? ORDER BY id DESC'
-    );
-    $statement->execute([$productId]);
+    $sql = 'SELECT product_code, product_name, movement, quantity, balance, note, created_at
+            FROM inventory_history';
+    if ($conditions !== []) {
+        $sql .= ' WHERE ' . implode(' AND ', $conditions);
+    }
+    $sql .= ' ORDER BY id DESC';
+    $statement = $db->prepare($sql);
+    $statement->execute($parameters);
     return $statement->fetchAll(PDO::FETCH_ASSOC);
 }

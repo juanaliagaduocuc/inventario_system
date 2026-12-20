@@ -31,6 +31,7 @@ if ($mysqlHost !== false && $mysqlHost !== '') {
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 code VARCHAR(60) NOT NULL,
                 name VARCHAR(120) NOT NULL,
+                price INT UNSIGNED NOT NULL DEFAULT 0,
                 category_id INT UNSIGNED NOT NULL,
                 stock INT UNSIGNED NOT NULL DEFAULT 0,
                 UNIQUE KEY uq_products_code (code),
@@ -89,6 +90,7 @@ if ($mysqlHost === false) {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             code TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL UNIQUE,
+            price INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
             category_id INTEGER NOT NULL,
             stock INTEGER NOT NULL DEFAULT 0,
             FOREIGN KEY (category_id) REFERENCES categories(id)
@@ -118,19 +120,54 @@ foreach ($schema as $statement) {
     $db->exec($statement);
 }
 
+if ($mysqlHost === false) {
+    $priceColumn = $db->query("PRAGMA table_info(products)")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    $hasPrice = false;
+    foreach ($priceColumn as $column) {
+        if (($column['name'] ?? '') === 'price') {
+            $hasPrice = true;
+            break;
+        }
+    }
+    if (!$hasPrice) {
+        $db->exec('ALTER TABLE products ADD COLUMN price INTEGER NOT NULL DEFAULT 0');
+    }
+} else {
+    $priceColumn = $db->query("SHOW COLUMNS FROM products LIKE 'price'")
+        ->fetchAll(PDO::FETCH_ASSOC);
+    if ($priceColumn === []) {
+        $db->exec('ALTER TABLE products ADD COLUMN price INT UNSIGNED NOT NULL DEFAULT 0');
+    }
+}
+
 if ((int) $db->query('SELECT COUNT(*) FROM categories')->fetchColumn() === 0) {
-    $db->exec("INSERT INTO categories (name) VALUES ('General')");
+    try {
+        $db->exec("INSERT INTO categories (name) VALUES ('General')");
+    } catch (PDOException $exception) {
+        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+        if (!in_array($driverCode, [1062, 19], true)) {
+            throw $exception;
+        }
+    }
 }
 
 $adminUsername = getenv('ADMIN_USERNAME');
 $adminPassword = getenv('ADMIN_PASSWORD');
 if ($adminUsername !== false && $adminUsername !== '' && $adminPassword !== false && $adminPassword !== '') {
-    $statement = $db->prepare('SELECT COUNT(*) FROM users WHERE role = ?');
-    $statement->execute(['admin']);
+    $statement = $db->prepare('SELECT COUNT(*) FROM users WHERE username = ?');
+    $statement->execute([$adminUsername]);
     if ((int) $statement->fetchColumn() === 0) {
         $statement = $db->prepare(
             'INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)'
         );
-        $statement->execute([$adminUsername, password_hash($adminPassword, PASSWORD_DEFAULT), 'admin']);
+        try {
+            $statement->execute([$adminUsername, password_hash($adminPassword, PASSWORD_DEFAULT), 'admin']);
+        } catch (PDOException $exception) {
+            $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+            if (!in_array($driverCode, [1062, 19], true)) {
+                throw $exception;
+            }
+        }
     }
 }

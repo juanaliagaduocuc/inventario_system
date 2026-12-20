@@ -25,6 +25,31 @@
     <?= csrfField() ?><input type="hidden" name="action" value="logout">
     <button type="submit">Cerrar sesión</button>
 </form>
+<form id="inactivityLogoutForm" method="post" hidden>
+    <?= csrfField() ?><input type="hidden" name="action" value="logout">
+</form>
+<script>
+(() => {
+    const inactivityMinutes = 10;
+    const inactivityLimit = inactivityMinutes * 60 * 1000;
+    let inactivityTimer;
+
+    const logout = () => {
+        document.getElementById('inactivityLogoutForm').requestSubmit();
+    };
+
+    const resetTimer = () => {
+        window.clearTimeout(inactivityTimer);
+        inactivityTimer = window.setTimeout(logout, inactivityLimit);
+    };
+
+    ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'].forEach((eventName) => {
+        window.addEventListener(eventName, resetTimer, { passive: true });
+    });
+
+    resetTimer();
+})();
+</script>
 <?php if ($message): ?>
     <p class="message <?= h($message['kind']) ?>"><?= h($message['message']) ?></p>
 <?php endif; ?>
@@ -35,6 +60,7 @@
         <?= csrfField() ?><input type="hidden" name="action" value="save_product">
         <label>Código <input name="code" maxlength="60" required></label>
         <label>Nombre <input name="name" maxlength="120" required></label>
+        <label>Precio <input type="number" name="price" min="0" step="1" required></label>
         <label>Categoría
             <select name="category_id" required>
                 <?php foreach ($categories as $category): ?>
@@ -66,12 +92,13 @@
         <?php if ($search !== ''): ?><a href="index.php">Limpiar</a><?php endif; ?>
     </form>
     <table>
-        <thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Stock</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Código</th><th>Nombre</th><th>Precio</th><th>Categoría</th><th>Stock</th><th>Acciones</th></tr></thead>
         <tbody>
         <?php foreach ($products as $product): ?>
             <tr>
                 <td><?= h($product['code']) ?></td>
                 <td><?= h($product['name']) ?></td>
+                <td><?= (int) $product['price'] ?></td>
                 <td><?= h($product['category']) ?></td>
                 <td><?= (int) $product['stock'] ?></td>
                 <td>
@@ -82,6 +109,7 @@
                             <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
                             <label>Código <input name="code" value="<?= h($product['code']) ?>" maxlength="60" required></label>
                             <label>Nombre <input name="name" value="<?= h($product['name']) ?>" maxlength="120" required></label>
+                            <label>Precio <input type="number" name="price" value="<?= (int) $product['price'] ?>" min="0" step="1" required></label>
                             <label>Categoría <select name="category_id" required>
                                 <?php foreach ($categories as $category): ?>
                                     <option value="<?= (int) $category['id'] ?>" <?= (int) $category['id'] === (int) $product['category_id'] ? 'selected' : '' ?>><?= h($category['name']) ?></option>
@@ -110,7 +138,7 @@
                 </td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$products): ?><tr><td colspan="5" class="muted">No hay productos para mostrar.</td></tr><?php endif; ?>
+        <?php if (!$products): ?><tr><td colspan="6" class="muted">No hay productos para mostrar.</td></tr><?php endif; ?>
         </tbody>
     </table>
 </section>
@@ -119,6 +147,14 @@
 <section>
     <h2>Historial de inventario</h2>
     <p><a href="index.php">Volver a todos los productos</a></p>
+    <?php if ($showAllHistory): ?>
+    <form method="get">
+        <input type="hidden" name="history" value="all">
+        <label>Desde <input type="date" name="date_from" value="<?= h($dateFrom) ?>"></label>
+        <label>Hasta <input type="date" name="date_to" value="<?= h($dateTo) ?>"></label>
+        <button type="submit">Filtrar fechas</button>
+    </form>
+    <?php endif; ?>
     <table>
         <thead><tr><th>Fecha</th><th>Producto</th><th>Movimiento</th><th>Cantidad</th><th>Saldo</th><th>Nota</th></tr></thead>
         <tbody>

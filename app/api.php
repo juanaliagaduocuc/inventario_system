@@ -59,7 +59,7 @@ try {
             case 'products':
                 $search = trim((string) ($_GET['q'] ?? ''));
                 $statement = $db->prepare(
-                    'SELECT p.id, p.code, p.name, p.stock, p.category_id, c.name AS category
+                    'SELECT p.id, p.code, p.name, p.price, p.stock, p.category_id, c.name AS category
                      FROM products p
                      JOIN categories c ON c.id = p.category_id
                      WHERE p.code LIKE :code OR p.name LIKE :name
@@ -71,23 +71,31 @@ try {
 
             case 'history':
                 $productId = filter_var($_GET['product_id'] ?? null, FILTER_VALIDATE_INT);
+                $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
+                $dateTo = trim((string) ($_GET['date_to'] ?? ''));
+                $conditions = [];
+                $parameters = [];
                 if ($productId !== false && $productId !== null && $productId > 0) {
-                    $statement = $db->prepare(
-                        'SELECT id, product_id, product_code, product_name, movement,
-                                quantity, balance, note, created_at
-                         FROM inventory_history
-                         WHERE product_id = ?
-                         ORDER BY id DESC'
-                    );
-                    $statement->execute([$productId]);
-                } else {
-                    $statement = $db->query(
-                        'SELECT id, product_id, product_code, product_name, movement,
-                                quantity, balance, note, created_at
-                         FROM inventory_history
-                         ORDER BY id DESC'
-                    );
+                    $conditions[] = 'product_id = ?';
+                    $parameters[] = $productId;
                 }
+                if ($dateFrom !== '') {
+                    $conditions[] = 'date(created_at) >= ?';
+                    $parameters[] = $dateFrom;
+                }
+                if ($dateTo !== '') {
+                    $conditions[] = 'date(created_at) <= ?';
+                    $parameters[] = $dateTo;
+                }
+                $sql = 'SELECT id, product_id, product_code, product_name, movement,
+                               quantity, balance, note, created_at
+                        FROM inventory_history';
+                if ($conditions !== []) {
+                    $sql .= ' WHERE ' . implode(' AND ', $conditions);
+                }
+                $sql .= ' ORDER BY id DESC';
+                $statement = $db->prepare($sql);
+                $statement->execute($parameters);
                 jsonResponse(200, ['history' => $statement->fetchAll(PDO::FETCH_ASSOC)]);
 
             case 'users':
@@ -122,12 +130,14 @@ try {
             $id = (int) ($input['id'] ?? 0);
             $code = trim((string) ($input['code'] ?? ''));
             $name = trim((string) ($input['name'] ?? ''));
+            $price = filter_var($input['price'] ?? null, FILTER_VALIDATE_INT);
             $categoryId = filter_var($input['category_id'] ?? null, FILTER_VALIDATE_INT);
 
             if ($code === '' || strlen($code) > 60 ||
                 $name === '' || strlen($name) > 120 ||
+                $price === false || $price < 0 ||
                 $categoryId === false || $categoryId < 1) {
-                jsonResponse(422, ['error' => 'Codigo, nombre y category_id son requeridos.']);
+                jsonResponse(422, ['error' => 'Codigo, nombre, price y category_id son requeridos.']);
             }
 
             $duplicate = $db->prepare(
@@ -142,9 +152,9 @@ try {
 
             if ($id > 0) {
                 $statement = $db->prepare(
-                    'UPDATE products SET code = ?, name = ?, category_id = ? WHERE id = ?'
+                    'UPDATE products SET code = ?, name = ?, price = ?, category_id = ? WHERE id = ?'
                 );
-                $statement->execute([$code, $name, $categoryId, $id]);
+                $statement->execute([$code, $name, $price, $categoryId, $id]);
                 if ($statement->rowCount() === 0) {
                     jsonResponse(404, ['error' => 'Producto no encontrado.']);
                 }
@@ -152,9 +162,9 @@ try {
             }
 
             $statement = $db->prepare(
-                'INSERT INTO products (code, name, category_id) VALUES (?, ?, ?)'
+                'INSERT INTO products (code, name, price, category_id) VALUES (?, ?, ?, ?)'
             );
-            $statement->execute([$code, $name, $categoryId]);
+            $statement->execute([$code, $name, $price, $categoryId]);
             jsonResponse(201, [
                 'message' => 'Producto creado.',
                 'id' => (int) $db->lastInsertId(),

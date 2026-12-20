@@ -9,6 +9,29 @@ function currentUser(): ?array
         : null;
 }
 
+function enforceSessionTimeout(int $timeoutSeconds = 600): void
+{
+    if (!currentUser()) {
+        unset($_SESSION['last_activity']);
+        return;
+    }
+
+    $lastActivity = (int) ($_SESSION['last_activity'] ?? 0);
+    if ($lastActivity > 0 && time() - $lastActivity > $timeoutSeconds) {
+        session_regenerate_id(true);
+        unset($_SESSION['user'], $_SESSION['last_activity']);
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+        flash('Sesión cerrada por inactividad.', 'error');
+    }
+}
+
+function touchSessionActivity(): void
+{
+    if (currentUser()) {
+        $_SESSION['last_activity'] = time();
+    }
+}
+
 function requireAdmin(): void
 {
     if ((currentUser()['role'] ?? null) !== 'admin') {
@@ -58,6 +81,7 @@ function handleAuthPost(PDO $db): never
                 'role' => $user['role'],
             ];
             $_SESSION['csrf'] = bin2hex(random_bytes(32));
+            $_SESSION['last_activity'] = time();
             flash('Sesión iniciada.');
         } else {
             flash('Usuario o contraseña incorrectos.', 'error');
@@ -67,7 +91,7 @@ function handleAuthPost(PDO $db): never
 
     if ($action === 'logout') {
         session_regenerate_id(true);
-        unset($_SESSION['user']);
+        unset($_SESSION['user'], $_SESSION['last_activity']);
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
         flash('Sesión cerrada.');
         redirect();
