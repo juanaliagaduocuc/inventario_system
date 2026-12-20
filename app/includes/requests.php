@@ -10,21 +10,16 @@ function handlePost(PDO $db): never
 
     try {
         $action = (string) ($_POST['action'] ?? '');
-        switch ($action) {
-            case 'add_category':
-                addCategory($db);
-                break;
-            case 'save_product':
-                saveProduct($db);
-                break;
-            case 'delete_product':
-                deleteProduct($db);
-                break;
-            case 'adjust_stock':
-                adjustStock($db);
-                break;
-            default:
-                throw new InvalidArgumentException('La acción solicitada no es válida.');
+        if ($action === 'add_category') {
+            addCategory($db);
+        } elseif ($action === 'save_product') {
+            saveProduct($db);
+        } elseif ($action === 'delete_product') {
+            deleteProduct($db);
+        } elseif ($action === 'adjust_stock') {
+            adjustStock($db);
+        } else {
+            throw new InvalidArgumentException('La acción solicitada no es válida.');
         }
     } catch (InvalidArgumentException $exception) {
         if ($db->inTransaction()) {

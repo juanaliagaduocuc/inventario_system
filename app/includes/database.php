@@ -123,13 +123,7 @@ foreach ($schema as $statement) {
 if ($mysqlHost === false) {
     $priceColumn = $db->query("PRAGMA table_info(products)")
         ->fetchAll(PDO::FETCH_ASSOC);
-    $hasPrice = false;
-    foreach ($priceColumn as $column) {
-        if (($column['name'] ?? '') === 'price') {
-            $hasPrice = true;
-            break;
-        }
-    }
+    $hasPrice = in_array('price', array_column($priceColumn, 'name'), true);
     if (!$hasPrice) {
         $db->exec('ALTER TABLE products ADD COLUMN price INTEGER NOT NULL DEFAULT 0');
     }

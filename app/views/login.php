@@ -17,7 +17,7 @@
 <?php endif; ?>
 <form method="post">
     <?= csrfField() ?><input type="hidden" name="action" value="login">
-    <label>Usuario <input name="username" autocomplete="username" required autofocus></label>
+    <label>Usuario <input name="username" autocomplete="username" required></label>
     <label>Contraseña <input type="password" name="password" autocomplete="current-password" required></label>
     <button type="submit">Entrar</button>
 </form>

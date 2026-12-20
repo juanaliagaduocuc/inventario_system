@@ -55,6 +55,7 @@ try {
                     'SELECT id, name FROM categories ORDER BY name'
                 )->fetchAll(PDO::FETCH_ASSOC);
                 jsonResponse(200, ['categories' => $rows]);
+                return;
 
             case 'products':
                 $search = trim((string) ($_GET['q'] ?? ''));
@@ -68,6 +69,7 @@ try {
                 $pattern = '%' . $search . '%';
                 $statement->execute(['code' => $pattern, 'name' => $pattern]);
                 jsonResponse(200, ['products' => $statement->fetchAll(PDO::FETCH_ASSOC)]);
+                return;
 
             case 'history':
                 $productId = filter_var($_GET['product_id'] ?? null, FILTER_VALIDATE_INT);
@@ -97,18 +99,21 @@ try {
                 $statement = $db->prepare($sql);
                 $statement->execute($parameters);
                 jsonResponse(200, ['history' => $statement->fetchAll(PDO::FETCH_ASSOC)]);
+                return;
 
             case 'users':
                 $rows = $db->query(
                     'SELECT id, username, role FROM users ORDER BY username'
                 )->fetchAll(PDO::FETCH_ASSOC);
                 jsonResponse(200, ['users' => $rows]);
+                return;
 
             default:
                 jsonResponse(404, [
                     'error' => 'Recurso no encontrado.',
                     'available' => ['categories', 'products', 'history', 'users'],
                 ]);
+                return;
         }
     }
 
@@ -125,6 +130,7 @@ try {
             $statement = $db->prepare('INSERT INTO categories (name) VALUES (?)');
             $statement->execute([$name]);
             jsonResponse(201, ['category' => ['id' => (int) $db->lastInsertId(), 'name' => $name]]);
+            return;
 
         case 'save_product':
             $id = (int) ($input['id'] ?? 0);
@@ -159,6 +165,7 @@ try {
                     jsonResponse(404, ['error' => 'Producto no encontrado.']);
                 }
                 jsonResponse(200, ['message' => 'Producto actualizado.', 'id' => $id]);
+                return;
             }
 
             $statement = $db->prepare(
@@ -169,6 +176,7 @@ try {
                 'message' => 'Producto creado.',
                 'id' => (int) $db->lastInsertId(),
             ]);
+            return;
 
         case 'delete_product':
             $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT);
@@ -181,6 +189,7 @@ try {
                 jsonResponse(404, ['error' => 'Producto no encontrado.']);
             }
             jsonResponse(200, ['message' => 'Producto eliminado.']);
+            return;
 
         case 'adjust_stock':
             $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT);
@@ -227,6 +236,7 @@ try {
             ]);
             $db->commit();
             jsonResponse(200, ['message' => 'Stock actualizado.', 'balance' => $balance]);
+            return;
 
         case 'create_user':
             $username = trim((string) ($input['username'] ?? ''));
@@ -258,6 +268,7 @@ try {
                     'role' => $role,
                 ],
             ]);
+            return;
 
         default:
             jsonResponse(400, [
@@ -270,6 +281,7 @@ try {
                     'create_user',
                 ],
             ]);
+            return;
     }
 } catch (PDOException $exception) {
     if ($db->inTransaction()) {
