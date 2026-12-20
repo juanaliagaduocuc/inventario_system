@@ -1,0 +1,14 @@
+kind: wasmer.io/App.v0
+name: inventario_system
+owner: juanaliagaduocuc
+package: .
+app_id: da_KgYIZt9UmvxP
+annotations:
+  anybuild.run/config:
+    name: out
+    php_public_dir: app
+    phpix: true
+  anybuild.run/provider: php
+  anybuild.run/version: 0.34.0
+  wasmer.io/version: 7.6.0
+enable_email: true
